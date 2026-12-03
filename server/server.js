@@ -27,6 +27,17 @@ app.delete('/api/books/:id', async (req, res) => {
   await deleteBook(validateId(req.params.id));
   return res.status(204).end();
 });
+// Deliberate teaching endpoint, documented in README.
+app.get('/api/crash', async () => { throw new Error('Deliberate async error demonstration'); });
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body.' });
+  if (error.type === 'entity.too.large') return res.status(413).json({ error: 'JSON body is too large.' });
+  if ([400, 404, 409].includes(error.status)) return res.status(error.status).json({ error: error.message });
+  console.error(error);
+  return res.status(500).json({ error: 'Something went wrong' });
+});
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log(`Reading List API: http://localhost:${port}`));
